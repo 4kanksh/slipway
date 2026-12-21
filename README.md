@@ -1,10 +1,12 @@
 # Slipway
 
+<a href="demo/slipway-demo.mp4"><img src="demo/slipway-demo.gif" alt="Demo: deploying a GitHub repository, releasing new versions, and an automatic rollback after a broken release" width="100%"></a>
+
+<sub>The full 84-second demo plays above. Click it for the sharper MP4 version.</sub>
+
 Paste a GitHub link and get a live site. If a release breaks, the last good version comes back by itself.
 
 Slipway is a small self-hosted deployment platform, in the spirit of Vercel. It downloads a repository, works out how to build it, builds it in Docker, checks that it works, and only then sends visitors to it.
-
-[Watch the 84-second demo](demo/slipway-demo.mp4)
 
 ## Features
 
