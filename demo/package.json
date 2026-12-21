@@ -1,0 +1,1 @@
+{"name":"slipway-demo","private":true,"type":"module","scripts":{"record":"node record.mjs"},"dependencies":{"puppeteer-core":"^26.3.0"}}

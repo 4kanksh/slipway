@@ -1,0 +1,1 @@
+{"name":"slipway-e2e","private":true,"type":"module","scripts":{"test":"node run.mjs && node connections.mjs"},"dependencies":{"puppeteer-core":"^26.3.0"}}

@@ -1,0 +1,71 @@
+name: slipway
+
+x-server: &server
+  build: ./server
+  image: slipway-server
+  restart: unless-stopped
+  environment: &env
+    DATABASE_URL: postgres://slipway:${POSTGRES_PASSWORD:?run setup first}@postgres:5432/slipway
+    REDIS_URL: redis://redis:6379
+    ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run setup first}
+    ALLOW_EXAMPLES: ${ALLOW_EXAMPLES:-true}
+    DASHBOARD_ORIGIN: ${DASHBOARD_ORIGIN:-http://localhost:3000}
+    BASE_DOMAIN: ${BASE_DOMAIN:-localhost}
+    APPS_NETWORK: slipway-apps
+  depends_on: &ready
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  api:
+    <<: *server
+    command: ["node", "dist/api.js"]
+    networks: [core]
+
+  # The only service with access to Docker. It has no open ports.
+  worker:
+    <<: *server
+    command: ["node", "dist/worker.js"]
+    stop_grace_period: 2m
+    networks: [core, apps]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./examples:/examples:ro
+
+  proxy:
+    <<: *server
+    command: ["node", "dist/proxy.js"]
+    networks: [core, apps]
+    ports: ["127.0.0.1:8080:8080"]
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    depends_on: [api]
+    networks: [core]
+    ports: ["127.0.0.1:3000:8080"]
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: slipway, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: slipway }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [core]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U slipway"], interval: 2s, timeout: 3s, retries: 30 }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    networks: [core]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s, timeout: 3s, retries: 30 }
+
+networks:
+  core:
+  # Deployed apps join only this network, so they cannot reach the database or Redis.
+  apps: { name: slipway-apps }
+
+volumes:
+  pgdata:
+  redisdata:
