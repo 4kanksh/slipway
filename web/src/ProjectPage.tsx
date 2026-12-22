@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ago, api, seconds, type Deployment, type Detail, type LogLine, type Traffic } from './api';
 import { BuildTimeChart } from './BuildTimeChart';
+import { searchLines } from './searchLines';
 import { ErrorText, Field, isBusy, parseEnv, Status, useAction, useStream } from './ui';
 
 const LOG_COLOR: Record<string, string> = { system: 'text-[#ffc87a]', error: 'text-[#ff9d94]', build: 'text-[#c6d4dd]' };
 
 function Logs({ deploymentId }: { deploymentId: string }) {
   const [lines, setLines] = useState<LogLine[]>([]);
+  const [search, setSearch] = useState('');
+  const matches = searchLines(lines, search);
   const box = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   useStream(`/api/deployments/${deploymentId}/logs`, 'lines', (data) => {
@@ -14,13 +17,23 @@ function Logs({ deploymentId }: { deploymentId: string }) {
     // After a reconnect the server resends the history, so skip lines already shown.
     setLines((old) => [...old, ...fresh.filter((l) => l.id > (old.at(-1)?.id ?? 0))]);
   });
-  useEffect(() => { if (follow.current && box.current) box.current.scrollTop = box.current.scrollHeight; }, [lines]);
+  useEffect(() => { if (follow.current && box.current) box.current.scrollTop = box.current.scrollHeight; }, [lines, search]);
   return (
-    <div ref={box} tabIndex={0} aria-label="Build log" className="h-80 overflow-auto rounded-b-lg bg-deck p-4 font-mono text-xs leading-5"
-      onScroll={(e) => { const b = e.currentTarget; follow.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }}>
-      {lines.length === 0 && <p className="text-white/60">Waiting for output</p>}
-      {lines.map((l) => <div key={l.id} className={`break-words whitespace-pre-wrap ${LOG_COLOR[l.stream] ?? ''}`}>{l.line}</div>)}
-    </div>
+    <>
+      <div className="flex items-center gap-3 px-4 pb-3">
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search the log" aria-label="Search the log" className="field mt-0 max-w-64" />
+        <span role="status" className="text-sm text-muted tabular-nums">{search.trim() && `${matches.length} of ${lines.length} lines`}</span>
+      </div>
+      <div ref={box} tabIndex={0} aria-label="Build log" className="h-80 overflow-auto rounded-b-lg bg-deck p-4 font-mono text-xs leading-5"
+        onScroll={(e) => { const b = e.currentTarget; follow.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }}>
+        {matches.length === 0 && <p className="text-white/60">{lines.length ? 'No lines match' : 'Waiting for output'}</p>}
+        {matches.map(({ line, parts }) => (
+          <div key={line.id} className={`break-words whitespace-pre-wrap ${LOG_COLOR[line.stream] ?? ''}`}>
+            {parts.map((part, i) => (i % 2 ? <mark key={i} className="rounded-sm bg-[#ffc87a] text-ink">{part}</mark> : part))}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
