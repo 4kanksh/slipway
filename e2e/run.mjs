@@ -32,7 +32,7 @@ class User {
       const detail = await this.ok('GET', `/projects/${id}`);
       if (check(detail)) return detail;
       if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}: ${JSON.stringify(detail.deployments.slice(0, 2))}`);
-      await sleep(300);
+      await sleep(1000);
     }
   }
   settled = (id, count) => this.until(id, `deployment ${count}`, (d) => d.deployments.length >= count
