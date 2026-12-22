@@ -32,6 +32,9 @@ export async function detect(read: ReadFile, cacheId: string): Promise<BuildPlan
     return { framework: 'Docker', port: Number(exposed ?? 3000), dockerfile: null, publicEnvPrefixes: [] };
   }
 
+  // Checked before package.json, because Go projects often have one just for their CSS tools.
+  if ((await read('go.mod')) !== null) return goPlan(cacheId);
+
   const manifest = await read('package.json');
   if (manifest !== null) return detectNode(JSON.parse(manifest) as PackageJson, read, cacheId);
 
@@ -41,11 +44,24 @@ export async function detect(read: ReadFile, cacheId: string): Promise<BuildPlan
   if ((await read('index.html')) !== null) {
     return { framework: 'Static', port: 8080, publicEnvPrefixes: [], dockerfile: staticStage('COPY . /usr/share/nginx/html') };
   }
-  throw new Error('Could not detect the framework. Add a Dockerfile, package.json, requirements.txt or index.html.');
+  throw new Error('Could not detect the framework. Add a Dockerfile, go.mod, package.json, requirements.txt or index.html.');
 }
 
 function staticStage(copy: string): string {
   return [`FROM ${STATIC_IMAGE}`, `RUN echo '${nginxConfig}' > /etc/nginx/conf.d/default.conf`, copy, ''].join('\n');
+}
+
+function goPlan(cacheId: string): BuildPlan {
+  const modules = `--mount=type=cache,id=go-${cacheId},target=/go/pkg/mod`;
+  const compiled = `--mount=type=cache,id=gobuild-${cacheId},target=/root/.cache/go-build`;
+  return {
+    framework: 'Go', port: 8080, publicEnvPrefixes: [],
+    // GOTOOLCHAIN=auto downloads a newer Go when go.mod asks for one. The source is copied too, for templates and static files.
+    dockerfile: ['FROM golang:1.24-alpine AS build', 'WORKDIR /src', 'ENV CGO_ENABLED=0 GOTOOLCHAIN=auto', 'COPY . .',
+      `RUN ${modules} ${compiled} go build -o /out/server .`, '',
+      'FROM alpine:3.21', 'WORKDIR /app', 'COPY --from=build /src ./', 'COPY --from=build /out/server /usr/local/bin/server',
+      'USER nobody', 'ENV PORT=8080', 'CMD ["server"]', ''].join('\n'),
+  };
 }
 
 async function detectNode(pkg: PackageJson, read: ReadFile, cacheId: string): Promise<BuildPlan> {

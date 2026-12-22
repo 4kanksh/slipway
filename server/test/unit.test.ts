@@ -33,6 +33,11 @@ describe('framework detection', () => {
     }
     assert.equal((await detect(files({ 'index.html': '' }), 'p')).framework, 'Static');
   });
+  it('recognises Go, even with a package.json for CSS tools', async () => {
+    const plan = await detect(files({ 'go.mod': 'module x', 'package.json': '{}' }), 'p');
+    assert.deepEqual([plan.framework, plan.port], ['Go', 8080]);
+    assert.match(plan.dockerfile!, /go build/);
+  });
   it('explains what is missing when nothing matches', async () => {
     await assert.rejects(detect(files({}), 'p'), /Could not detect/);
   });

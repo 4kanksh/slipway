@@ -10,7 +10,7 @@ Slipway is a small self-hosted deployment platform, in the spirit of Vercel. It 
 
 ## Features
 
-- **Deploys without configuration:** Next.js, Vite, Create React App, Node.js, FastAPI, Flask, Streamlit, static sites, or any Dockerfile
+- **Deploys without configuration:** Next.js, Vite, Create React App, Node.js, Go, FastAPI, Flask, Streamlit, static sites, or any Dockerfile
 - **Live build logs** in the browser
 - **Releases without downtime:** the old version keeps serving until the new one passes its health checks
 - **Automatic rollback:** a live version that starts failing is replaced by the last healthy one
