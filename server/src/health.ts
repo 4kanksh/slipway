@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { containerName } from './docker.js';
 
@@ -8,18 +9,23 @@ export interface Probe {
   fatal?: boolean;
 }
 
-export async function probe(deploymentId: string, port: number, path: string, timeoutMs = 3000): Promise<Probe> {
-  try {
-    const response = await fetch(`http://${containerName(deploymentId)}:${port}${path}`, {
-      redirect: 'manual', signal: AbortSignal.timeout(timeoutMs), headers: { 'user-agent': 'slipway-health' },
+/** Asks an app for a page. The app sees "localhost" as the host, because Django and others reject names they do not know. */
+export function request(host: string, port: number, path: string, timeoutMs: number): Promise<Probe> {
+  return new Promise((resolve) => {
+    const req = http.get({
+      host, port, path, agent: false, signal: AbortSignal.timeout(timeoutMs),
+      headers: { host: `localhost:${port}`, 'user-agent': 'slipway-health' },
+    }, (response) => {
+      const status = response.statusCode ?? 0;
+      resolve({ ok: status >= 200 && status < 400, detail: `HTTP ${status}` });
+      response.destroy();
     });
-    await response.body?.cancel();
-    return { ok: response.status < 400, detail: `HTTP ${response.status}` };
-  } catch (error) {
-    const cause = (error as { cause?: { code?: string } }).cause?.code;
-    return { ok: false, detail: cause ?? (error as Error).name };
-  }
+    req.on('error', (error: NodeJS.ErrnoException) => resolve({ ok: false, detail: error.code === 'ABORT_ERR' ? 'timed out' : error.code ?? error.name }));
+  });
 }
+
+export const probe = (deploymentId: string, port: number, path: string, timeoutMs = 3000): Promise<Probe> =>
+  request(containerName(deploymentId), port, path, timeoutMs);
 
 /** Waits for several passes in a row, so an app that answers once and then crashes is not promoted. */
 export async function waitUntilHealthy(check: () => Promise<Probe>, timeoutMs: number, needed = 3, gapMs = 400): Promise<Probe> {
