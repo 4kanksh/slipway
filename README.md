@@ -16,7 +16,7 @@ Slipway is a small self-hosted deployment platform, in the spirit of Vercel. It 
 - **Automatic rollback:** a live version that starts failing is replaced by the last healthy one
 - **Restore** any recent version with one click
 - **Deploy on push** through signed GitHub webhooks
-- Encrypted environment variables, accounts, and traffic charts
+- Encrypted environment variables, accounts, and charts for traffic and time to go live
 
 ## Measured results
 
@@ -80,6 +80,7 @@ flowchart LR
 
 ```sh
 cd server && npm install && npm test   # unit tests
+cd web && npm install && npm test      # dashboard unit tests
 node e2e/run.mjs                       # real deployments, needs Slipway running
 cd e2e && npm install && node connections.mjs   # browser test, needs Chrome
 ```

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ago, api, seconds, type Deployment, type Detail, type LogLine, type Traffic } from './api';
+import { BuildTimeChart } from './BuildTimeChart';
 import { ErrorText, Field, isBusy, parseEnv, Status, useAction, useStream } from './ui';
 
 const LOG_COLOR: Record<string, string> = { system: 'text-[#ffc87a]', error: 'text-[#ff9d94]', build: 'text-[#c6d4dd]' };
@@ -183,6 +184,7 @@ export function ProjectPage({ id }: { id: string }) {
               </ol>
             </section>
             <TrafficChart traffic={detail.traffic} />
+            <BuildTimeChart deployments={deployments} />
             <p className="px-1 text-sm text-muted tabular-nums">{stats.total} deployments, {stats.failed} failed, {seconds(stats.median_ms)} median time to live</p>
           </div>
         </div>
