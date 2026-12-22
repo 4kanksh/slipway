@@ -113,6 +113,14 @@ async function detectNode(pkg: PackageJson, read: ReadFile, cacheId: string): Pr
 
 async function detectPython(requirements: string, read: ReadFile, cacheId: string): Promise<BuildPlan> {
   const has = (name: string) => new RegExp(`^\\s*${name}\\b`, 'im').test(requirements);
+  const manage = has('django') ? await read('manage.py') : null;
+  if (manage !== null) {
+    // manage.py names the settings module, and Django keeps wsgi.py next to the settings.
+    const site = manage.match(/DJANGO_SETTINGS_MODULE['"]\s*,\s*['"]([\w.]+)\.settings/)?.[1];
+    if (!site) throw new Error('Could not find the Django settings module in manage.py. Add a Dockerfile for this project.');
+    return pythonPlan('Django', ['gunicorn', `${site}.wsgi`, '--bind', '0.0.0.0:8000', '--workers', '2'], cacheId, ' gunicorn');
+  }
+
   let entry: string | undefined;
   for (const candidate of ['main.py', 'app.py', 'streamlit_app.py']) {
     if ((await read(candidate)) !== null) { entry = candidate; break; }
@@ -132,10 +140,14 @@ async function detectPython(requirements: string, read: ReadFile, cacheId: strin
     framework = 'Flask';
     command = ['python', '-m', 'flask', '--app', module, 'run', '--host=0.0.0.0', '--port=8000'];
   }
+  return pythonPlan(framework, command, cacheId);
+}
+
+function pythonPlan(framework: string, command: string[], cacheId: string, extraPackages = ''): BuildPlan {
   return {
     framework, port: 8000, publicEnvPrefixes: [],
     dockerfile: ['FROM python:3.12-slim', 'WORKDIR /app', 'ENV PYTHONUNBUFFERED=1 PORT=8000 HOME=/tmp', 'COPY requirements.txt ./',
-      `RUN --mount=type=cache,id=pip-${cacheId},target=/root/.cache/pip pip install --cache-dir /root/.cache/pip -r requirements.txt`,
+      `RUN --mount=type=cache,id=pip-${cacheId},target=/root/.cache/pip pip install --cache-dir /root/.cache/pip -r requirements.txt${extraPackages}`,
       'COPY . .', 'USER nobody', `CMD ${JSON.stringify(command)}`, ''].join('\n'),
   };
 }

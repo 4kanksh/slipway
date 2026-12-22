@@ -38,6 +38,13 @@ describe('framework detection', () => {
     assert.deepEqual([plan.framework, plan.port], ['Go', 8080]);
     assert.match(plan.dockerfile!, /go build/);
   });
+  it('runs Django with the wsgi module that manage.py points to', async () => {
+    const manage = "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'mysite.settings')";
+    const plan = await detect(files({ 'requirements.txt': 'Django==5.1', 'manage.py': manage }), 'p');
+    assert.equal(plan.framework, 'Django');
+    assert.match(plan.dockerfile!, /"gunicorn","mysite\.wsgi"/);
+    await assert.rejects(detect(files({ 'requirements.txt': 'django', 'manage.py': '' }), 'p'), /settings module/);
+  });
   it('explains what is missing when nothing matches', async () => {
     await assert.rejects(detect(files({}), 'p'), /Could not detect/);
   });

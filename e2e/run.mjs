@@ -85,6 +85,7 @@ const frameworks = [
   }),
   test('deploys FastAPI with environment variables', () => deploys('fastapi', 'example://fastapi-app', 'FastAPI', /from settings/, { env: { GREETING: 'from settings' } })),
   test('deploys a Go app', () => deploys('go', 'example://go-app', 'Go', /Hello from Go/)),
+  test('deploys a Django app', () => deploys('django', 'example://django-app', 'Django', /Hello from Django/)),
   test('deploys a static site, then deletes it', async () => {
     const project = await deploys('static', 'example://static-site', 'Static', /Hello from a static site/);
     await user.ok('DELETE', `/projects/${project.id}`);
